@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0d10">
+<title>KaeL HD Photo</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0d10;--panel:#14171c;--muted:#9299a5;--line:#282d35;--accent:#dce6f5}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#202833 0,transparent 55%),var(--bg);color:#f4f6f9;font:15px Inter,system-ui,Arial,sans-serif;min-height:100vh}
+main{width:min(720px,100%);margin:auto;padding:34px 18px 60px}.brand{font-size:13px;letter-spacing:.22em;color:#aeb8c7;font-weight:700}.hero{text-align:center;margin:48px 0 28px}.hero h1{font-size:clamp(30px,7vw,46px);letter-spacing:-.05em;margin:0 0 12px}.hero p{color:var(--muted);margin:0;line-height:1.6}
+.card{background:rgba(20,23,28,.9);border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 18px 60px #0005}
+.drop{border:1px dashed #48515e;border-radius:17px;min-height:210px;display:flex;align-items:center;justify-content:center;text-align:center;padding:22px;cursor:pointer;background:#ffffff04;transition:.2s}
+.drop.active{border-color:#dce6f5;background:#dce6f508}.drop strong{display:block;font-size:16px;margin:8px 0}.muted{color:var(--muted);font-size:13px}
+input[type=file]{display:none}.preview{display:none;margin-top:16px}.preview img{display:block;max-width:100%;max-height:300px;margin:auto;border-radius:14px;object-fit:contain}
+.row{display:flex;gap:10px;margin-top:18px}.choice{flex:1;border:1px solid var(--line);background:#0f1216;color:#cbd2dc;border-radius:13px;padding:13px;cursor:pointer;font-weight:650}.choice.selected{border-color:#dce6f5;color:#fff;background:#dce6f510}
+button.primary{width:100%;margin-top:14px;border:0;border-radius:13px;padding:15px;background:#e7edf5;color:#101318;font-size:15px;font-weight:750;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
+.status{min-height:22px;margin-top:14px;text-align:center;color:var(--muted);font-size:13px}.foot{text-align:center;color:#69717e;font-size:12px;margin-top:20px;line-height:1.6}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid #69717e;border-top-color:white;border-radius:50%;vertical-align:-2px;animation:spin .8s linear infinite;margin-right:7px}@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:480px){main{padding:25px 14px 40px}.hero{margin:40px 0 24px}.card{padding:15px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">KAEL / IMAGE LAB</div>
+  <header class="hero"><h1>HD Photo Enhancer</h1><p>Tingkatkan resolusi foto dengan AI.<br>Unggah foto, pilih skala, lalu proses.</p></header>
+  <section class="card">
+    <label class="drop" id="drop" for="photo">
+      <div><div style="font-size:30px">＋</div><strong>Pilih foto dari perangkat</strong><span class="muted">JPG, PNG, atau WEBP · Maksimal 15 MB</span></div>
+    </label>
+    <input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
+    <div class="preview" id="preview"><img id="previewImg" alt="Preview foto"><p class="muted" id="fileInfo" style="text-align:center"></p></div>
+    <div class="row">
+      <button class="choice selected" data-scale="2">2× <small class="muted">Upscale</small></button>
+      <button class="choice" data-scale="4">4× <small class="muted">Upscale</small></button>
+    </div>
+    <button class="primary" id="go" disabled>Enhance Photo</button>
+    <div class="status" id="status">Pilih foto untuk memulai.</div>
+  </section>
+  <p class="foot">Pemrosesan menggunakan Real-ESRGAN ONNX di server.<br>Hasil bergantung pada kualitas foto asli dan kemampuan model.</p>
+</main>
+<script>
+const input=document.querySelector('#photo'),drop=document.querySelector('#drop'),preview=document.querySelector('#preview'),img=document.querySelector('#previewImg'),info=document.querySelector('#fileInfo'),go=document.querySelector('#go'),status=document.querySelector('#status');
+let scale='2',file=null;
+function choose(f){if(!f)return;if(!['image/jpeg','image/png','image/webp'].includes(f.type)){status.textContent='Format foto tidak didukung.';return}if(f.size>15*1024*1024){status.textContent='Ukuran foto maksimal 15 MB.';return}file=f;img.src=URL.createObjectURL(f);preview.style.display='block';info.textContent=`${f.name} · ${(f.size/1024/1024).toFixed(2)} MB`;go.disabled=false;status.textContent='Foto siap diproses.'}
+input.addEventListener('change',()=>choose(input.files[0]));
+document.querySelectorAll('.choice').forEach(b=>b.addEventListener('click',()=>{scale=b.dataset.scale;document.querySelectorAll('.choice').forEach(x=>x.classList.toggle('selected',x===b))}));
+['dragenter','dragover'].forEach(e=>drop.addEventListener(e,x=>{x.preventDefault();drop.classList.add('active')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,x=>{x.preventDefault();drop.classList.remove('active')}));
+drop.addEventListener('drop',e=>choose(e.dataTransfer.files[0]));
+go.addEventListener('click',async()=>{if(!file)return;go.disabled=true;status.innerHTML='<span class="spinner"></span>Memproses foto dengan AI. Proses pertama bisa lebih lama karena model perlu diunduh.';const data=new FormData();data.append('photo',file);data.append('scale',scale);try{const r=await fetch('/api/upscale',{method:'POST',body:data});if(!r.ok){let e={};try{e=await r.json()}catch{}throw new Error(e.error||'Proses gagal.')}const blob=await r.blob();const a=document.createElement('a');const url=URL.createObjectURL(blob);a.href=url;a.download=`kael-hd-${scale}x.jpg`;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);status.textContent='Selesai! Hasil foto HD berhasil diunduh.'}catch(e){status.textContent=e.message}finally{go.disabled=!file}});
+</script>
+</body>
+</html>
